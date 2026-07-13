@@ -333,7 +333,20 @@ export default function CutTracker() {
         )}
         {tab === "foods" && <FoodsTab foods={foods} setFoods={setFoods} />}
         {tab === "weight" && <WeightTab weights={weights} setWeights={setWeights} />}
-        {tab === "plan" && <PlanTab settings={settings} setSettings={setSettings} />}
+        {tab === "plan" && (
+          <PlanTab
+            settings={settings}
+            setSettings={setSettings}
+            fullState={{ foods, days, exercise, weights, settings }}
+            restoreState={(data) => {
+              if (data.foods) setFoods(data.foods);
+              if (data.days) setDays(data.days);
+              if (data.exercise) setExercise(data.exercise);
+              if (data.weights) setWeights(data.weights);
+              if (data.settings) setSettings({ ...DEFAULT_SETTINGS, ...data.settings });
+            }}
+          />
+        )}
       </div>
     </div>
   );
@@ -891,7 +904,7 @@ function WeightTab({ weights, setWeights }) {
 }
 
 // ---------- Plan ----------
-function PlanTab({ settings, setSettings }) {
+function PlanTab({ settings, setSettings, fullState, restoreState }) {
   const [cal, setCal] = useState(String(settings.calTarget));
   const [pro, setPro] = useState(String(settings.proteinTarget));
   const [name, setName] = useState(settings.name);
@@ -941,6 +954,58 @@ function PlanTab({ settings, setSettings }) {
           <input style={{ ...inputStyle, flex: "1 1 100px" }} type="number" placeholder="kcal" value={cal} onChange={(e) => setCal(e.target.value)} />
           <input style={{ ...inputStyle, flex: "1 1 100px" }} type="number" placeholder="protein g" value={pro} onChange={(e) => setPro(e.target.value)} />
           <button style={btn()} onClick={apply}>Apply</button>
+        </div>
+      </div>
+
+      <div style={card}>
+        <div style={{ ...label, marginBottom: 10 }}>Backup your data</div>
+        <div style={{ fontSize: 13, color: MUTED, marginBottom: 10, lineHeight: 1.6 }}>
+          Your log lives only in this browser. Phones can silently clear it when storage runs low.
+          Export a backup file weekly and keep it somewhere safe (email it to yourself, save to Files/Drive).
+          If your data ever disappears, Import brings it straight back.
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            style={btn()}
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(fullState, null, 2)], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              const d = new Date().toISOString().slice(0, 10);
+              a.href = url;
+              a.download = "iron-oats-backup-" + d + ".json";
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+            }}
+          >
+            ⬇ Export backup
+          </button>
+          <label style={{ ...btn("ghost"), display: "inline-block", cursor: "pointer" }}>
+            ⬆ Import backup
+            <input
+              type="file"
+              accept="application/json"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  try {
+                    const data = JSON.parse(ev.target.result);
+                    restoreState(data);
+                    alert("Backup restored.");
+                  } catch (err) {
+                    alert("Could not read that file — is it a valid IronOats backup JSON?");
+                  }
+                };
+                reader.readAsText(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
         </div>
       </div>
 
